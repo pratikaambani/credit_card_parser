@@ -1,0 +1,69 @@
+# Bank detection and regex patterns for Indian credit card statement PDFs.
+# Add or override patterns per bank. Keys are bank codes (used in parser registry).
+
+banks:
+  Amex:
+    display_name: "American Express"
+    detect_keywords: ["american express", "amex", "charge card"]
+  AU:
+    display_name: "AU Small Finance Bank"
+    detect_keywords: ["au small finance", "au bank"]
+  AXIS:
+    display_name: "Axis Bank"
+    detect_keywords: ["axis bank", "axis card"]
+  BoB:
+    display_name: "Bank of Baroda"
+    detect_keywords: ["bank of baroda", "bob card"]
+  CSB:
+    display_name: "CSB Bank"
+    detect_keywords: ["csb bank", "catholic syrian bank"]
+  Federal:
+    display_name: "Federal Bank"
+    detect_keywords: ["federal bank"]
+  HDFC:
+    display_name: "HDFC Bank"
+    detect_keywords: ["hdfc bank", "hdfc credit", "regalia", "diners"]
+  HSBC:
+    display_name: "HSBC"
+    detect_keywords: ["hsbc", "hsbc india"]
+  ICICI:
+    display_name: "ICICI Bank"
+    detect_keywords: ["icici bank", "icici card"]
+  IDFC:
+    display_name: "IDFC First Bank"
+    detect_keywords: ["idfc first", "idfc bank"]
+  IndusInd:
+    display_name: "IndusInd Bank"
+    detect_keywords: ["indusind", "indus ind"]
+  RBL:
+    display_name: "RBL Bank"
+    detect_keywords: ["rbl bank", "rbl card"]
+  SBI:
+    display_name: "State Bank of India"
+    detect_keywords: ["state bank of india", "sbi card", "sbi credit"]
+  SC:
+    display_name: "Standard Chartered"
+    detect_keywords: ["standard chartered", "stanchart"]
+  SouthIndian:
+    display_name: "South Indian Bank"
+    detect_keywords: ["south indian bank", "sib"]
+  Yes:
+    display_name: "Yes Bank"
+    detect_keywords: ["yes bank"]
+  Suryoday:
+    display_name: "Suryoday Small Finance Bank"
+    detect_keywords: ["suryoday", "suryoday small finance"]
+  DCB:
+    display_name: "DCB Bank"
+    detect_keywords: ["dcb bank", "development credit bank"]
+  Deutsche:
+    display_name: "Deutsche Bank"
+    detect_keywords: ["deutsche bank"]
+
+# Default transaction line pattern (overridden per bank if needed).
+# Capture groups: date, description, amount (with optional Cr/Dr)
+default_transaction_pattern: |
+  ^(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\s+(.+?)\s+([\d,]+\.?\d*)\s*(Cr|Dr)?$
+
+# Amount format: comma as thousand separator, optional minus for credit
+amount_pattern: "[-]?[\\d,]+(?:\\.\\d{2})?"

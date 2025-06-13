@@ -1,0 +1,122 @@
+# Rule-based category matching for transactions.
+# Rules are applied in order; first match wins. Use lowercase for matching.
+# description_contains: substring match (case-insensitive)
+# description_regex: full regex match on description
+
+categories:
+  - name: Food & Dining
+    description_contains:
+      - "swiggy"
+      - "zomato"
+      - "dominos"
+      - "mcdonald"
+      - "cafe"
+      - "restaurant"
+      - "food"
+      - "uber eats"
+    description_regex: []
+
+  - name: Groceries
+    description_contains:
+      - "bigbasket"
+      - "grofers"
+      - "blinkit"
+      - "dmart"
+      - "more supermarket"
+      - "reliance fresh"
+    description_regex: []
+
+  - name: Fuel
+    description_contains:
+      - "petrol"
+      - "diesel"
+      - "fuel"
+      - "hp petrol"
+      - "iocl"
+      - "shell"
+      - "bpcl"
+    description_regex: []
+
+  - name: Utilities
+    description_contains:
+      - "electricity"
+      - "water bill"
+      - "gas bill"
+      - "broadband"
+      - "jio"
+      - "airtel"
+      - "bsnl"
+      - "recharge"
+    description_regex: []
+
+  - name: Shopping
+    description_contains:
+      - "amazon"
+      - "flipkart"
+      - "myntra"
+      - "ajio"
+      - "meesho"
+    description_regex: []
+
+  - name: Travel
+    description_contains:
+      - "irctc"
+      - "makemytrip"
+      - "goibibo"
+      - "uber"
+      - "ola"
+      - "rapido"
+      - "flight"
+      - "airline"
+    description_regex: []
+
+  - name: Entertainment
+    description_contains:
+      - "netflix"
+      - "prime video"
+      - "hotstar"
+      - "spotify"
+      - "bookmyshow"
+      - "movie"
+    description_regex: []
+
+  - name: Bank & Fees
+    description_contains:
+      - "annual fee"
+      - "late payment"
+      - "interest"
+      - "payment received"
+      - "cash withdrawal"
+      - "atm"
+    description_regex: []
+
+  - name: Insurance
+    description_contains:
+      - "insurance"
+      - "premium"
+    description_regex: []
+
+  - name: Healthcare
+    description_contains:
+      - "pharmacy"
+      - "apollo"
+      - "hospital"
+      - "medicare"
+    description_regex: []
+
+  - name: Transfer
+    description_contains:
+      - "transfer"
+      - "imps"
+      - "neft"
+      - "upi"
+    description_regex: []
+
+# Default when no rule matches
+default_category: "Uncategorized"
+
+# Optional: high-value threshold (INR) for flagging
+high_value_threshold: 50000
+
+# Optional: recurring similarity (amount within this % considered same)
+recurring_amount_tolerance_percent: 5
