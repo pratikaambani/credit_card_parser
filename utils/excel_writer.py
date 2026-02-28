@@ -35,17 +35,23 @@ class ExcelWriter:
         self,
         transactions: list[ParsedTransaction],
         include_insights: bool = True,
+        append: bool = False,
     ) -> None:
         """
         Write all sheets: All Transactions, Monthly Summary, Category Summary.
-        Optionally add spending insights and high-value flags.
+        If append=True and output file exists, new transactions are appended to
+        existing data (existing + new), then summaries are recomputed.
         """
-        if not transactions:
-            logger.warning("No transactions to write.")
-            self._write_empty_workbook()
-            return
-        df = self._transactions_to_dataframe(transactions)
+        df_new = self._transactions_to_dataframe(transactions) if transactions else pd.DataFrame()
+        if append and self.output_path.is_file():
+            df = self._load_and_append(df_new)
+            if df_new.empty:
+                logger.info("No new transactions; existing file unchanged.")
+                return
+        else:
+            df = df_new
         if df.empty:
+            logger.warning("No transactions to write.")
             self._write_empty_workbook()
             return
         if include_insights and self.high_value_threshold is not None:
@@ -57,6 +63,32 @@ class ExcelWriter:
             monthly.to_excel(writer, sheet_name=SHEET_MONTHLY, index=False)
             category.to_excel(writer, sheet_name=SHEET_CATEGORY, index=False)
         logger.info("Wrote Excel to %s", self.output_path)
+
+    def _load_and_append(self, df_new: pd.DataFrame) -> pd.DataFrame:
+        """Load existing All Transactions sheet and append df_new; return combined DataFrame."""
+        required = [
+            "Card Name", "Statement Month", "Transaction Date", "Description",
+            "Amount", "Debit/Credit", "Category", "Raw Line", "Reference",
+        ]
+        try:
+            existing = pd.read_excel(self.output_path, sheet_name=SHEET_ALL)
+        except Exception as e:
+            logger.warning("Could not read existing Excel for append: %s. Overwriting.", e)
+            return df_new
+        if existing.empty:
+            return df_new
+        for col in required:
+            if col not in existing.columns:
+                existing[col] = ""
+        existing = existing.drop(columns=["High Value"], errors="ignore")
+        existing = existing[required]
+        if df_new.empty:
+            return existing
+        for col in required:
+            if col not in df_new.columns:
+                df_new[col] = ""
+        df_new = df_new[required]
+        return pd.concat([existing, df_new], ignore_index=True)
 
     def _transactions_to_dataframe(
         self,

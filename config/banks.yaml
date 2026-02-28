@@ -28,7 +28,7 @@ banks:
     detect_keywords: ["hsbc", "hsbc india"]
   ICICI:
     display_name: "ICICI Bank"
-    detect_keywords: ["icici bank", "icici card"]
+    detect_keywords: ["icici bank", "icici card", "icici"]
   IDFC:
     display_name: "IDFC First Bank"
     detect_keywords: ["idfc first", "idfc bank"]
@@ -40,7 +40,7 @@ banks:
     detect_keywords: ["rbl bank", "rbl card"]
   SBI:
     display_name: "State Bank of India"
-    detect_keywords: ["state bank of india", "sbi card", "sbi credit"]
+    detect_keywords: ["state bank of india", "sbi card", "sbi credit", "sbi"]
   SC:
     display_name: "Standard Chartered"
     detect_keywords: ["standard chartered", "stanchart"]

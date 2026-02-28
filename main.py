@@ -3,7 +3,9 @@ Credit card statement PDF parser — entry point.
 
 Usage:
   python main.py --input ./statements --output report.xlsx
-  python main.py -i ./statements -o report.xlsx --password "your-pdf-password"
+  python main.py -i ./statements -o report.xlsx --password PASS1 PASS2
+  python main.py -i ./statements -o report.xlsx --ai   # Use AI (free: USE_OLLAMA=1 or set OPENAI_API_KEY)
+  (Appends to existing report.xlsx; use multiple passwords for different PDFs.)
 """
 
 from __future__ import annotations
@@ -17,11 +19,16 @@ from pathlib import Path
 # Register bank parsers so registry can resolve them
 from parser.hdfc_parser import HDFCParser  # noqa: F401
 from parser.axis_parser import AxisParser  # noqa: F401
+from parser.au_parser import AUParser  # noqa: F401
+from parser.icici_parser import ICICIParser  # noqa: F401
+from parser.sbi_parser import SBIParser  # noqa: F401
+from parser.indusind_parser import IndusIndParser  # noqa: F401
 from parser.base_parser import ParsedTransaction
 from parser.bank_registry import get_parser_for_text
 from utils.pdf_reader import extract_text_from_pdf
 from utils.categorizer import Categorizer
 from utils.excel_writer import ExcelWriter
+from utils.ai_parser import extract_transactions_with_ai, is_ai_available
 
 logging.basicConfig(
     level=logging.INFO,
@@ -33,6 +40,7 @@ logger = logging.getLogger(__name__)
 CONFIG_DIR = Path(__file__).resolve().parent / "config"
 BANKS_CONFIG = CONFIG_DIR / "banks.yaml"
 CATEGORIES_CONFIG = CONFIG_DIR / "categories.yaml"
+PASSWORDS_FILE = CONFIG_DIR / "passwords.txt"
 
 
 def _load_yaml(path: Path) -> dict:
@@ -81,36 +89,59 @@ def process_pdf(
     filepath: Path,
     bank_keywords: dict[str, list[str]],
     categorizer: Categorizer,
-    password: str | None = None,
+    passwords: list[str] | None = None,
+    use_ai: bool = False,
 ) -> list[ParsedTransaction]:
     """
     Extract text, detect bank, parse, categorize. Returns list of transactions.
+    passwords: list tried in order when opening the PDF (one may be correct).
+    use_ai: if True and OPENAI_API_KEY set, use AI to parse; else fall back to regex parsers.
     """
-    text = extract_text_from_pdf(filepath, password=password)
+    text = extract_text_from_pdf(filepath, password=passwords or None)
     if not text:
         logger.warning("No text extracted from %s", filepath)
         return []
-    parser = get_parser_for_text(
-        text,
-        filepath=filepath,
-        bank_keywords=bank_keywords,
-    )
-    if not parser:
-        logger.warning("No parser matched for %s", filepath.name)
-        return []
-    card_name, statement_month, transactions = parser.parse_full_text(
-        text,
-        filepath=filepath,
-    )
+
+    card_name = ""
+    statement_month = ""
+    transactions: list[ParsedTransaction] = []
+
+    if use_ai and is_ai_available():
+        card_name, statement_month, transactions = extract_transactions_with_ai(
+            text, filepath=filepath
+        )
+        if transactions:
+            logger.info(
+                "Parsed %s (AI): %s, %s — %d transactions",
+                filepath.name,
+                card_name or "—",
+                statement_month or "—",
+                len(transactions),
+            )
+
+    if not transactions:
+        parser = get_parser_for_text(
+            text,
+            filepath=filepath,
+            bank_keywords=bank_keywords,
+        )
+        if not parser:
+            logger.warning("No parser matched for %s", filepath.name)
+            return []
+        card_name, statement_month, transactions = parser.parse_full_text(
+            text,
+            filepath=filepath,
+        )
+        logger.info(
+            "Parsed %s: %s, %s — %d transactions",
+            filepath.name,
+            card_name,
+            statement_month,
+            len(transactions),
+        )
+
     for t in transactions:
         t.category = categorizer.categorize(t.description)
-    logger.info(
-        "Parsed %s: %s, %s — %d transactions",
-        filepath.name,
-        card_name,
-        statement_month,
-        len(transactions),
-    )
     return transactions
 
 
@@ -142,15 +173,35 @@ def main() -> int:
         "--password",
         "-p",
         type=str,
+        nargs="*",
         default=None,
-        help="Password for password-protected statement PDFs (or set PDF_PASSWORD env var)",
+        metavar="PASS",
+        help="One or more passwords for PDFs (tried in order per file). Env: PDF_PASSWORDS (comma-separated)",
+    )
+    parser.add_argument(
+        "--ai",
+        action="store_true",
+        help="Use AI (OpenAI) to parse statements. Requires OPENAI_API_KEY. Falls back to regex if unset or failed.",
     )
     args = parser.parse_args()
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
-    password = args.password
-    if password is None:
-        password = os.environ.get("PDF_PASSWORD")
+    passwords: list[str] = []
+    if args.password:
+        for p in args.password:
+            passwords.extend(p.split())
+        passwords = [p for p in passwords if p]
+    env_pass = os.environ.get("PDF_PASSWORDS") or os.environ.get("PDF_PASSWORD")
+    if env_pass:
+        for p in env_pass.replace(" ", "").split(","):
+            if p and p not in passwords:
+                passwords.append(p)
+    if not passwords and PASSWORDS_FILE.is_file():
+        with open(PASSWORDS_FILE, encoding="utf-8") as f:
+            for line in f:
+                p = line.strip()
+                if p and not p.startswith("#"):
+                    passwords.append(p)
     input_dir = args.input.resolve()
     output_path = args.output.resolve()
     banks_cfg = _load_yaml(BANKS_CONFIG)
@@ -164,11 +215,17 @@ def main() -> int:
     all_transactions: list[ParsedTransaction] = []
     for path in pdfs:
         all_transactions.extend(
-            process_pdf(path, bank_keywords, categorizer, password=password),
+            process_pdf(
+                path,
+                bank_keywords,
+                categorizer,
+                passwords=passwords,
+                use_ai=args.ai,
+            ),
         )
     threshold = _high_value_threshold(categories_cfg)
     writer = ExcelWriter(output_path, high_value_threshold=threshold)
-    writer.write(all_transactions, include_insights=True)
+    writer.write(all_transactions, include_insights=True, append=output_path.is_file())
     logger.info("Done. Total transactions: %d", len(all_transactions))
     return 0
 
