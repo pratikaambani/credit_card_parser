@@ -35,5 +35,10 @@ def extract_text_from_pdf(
                     parts.append(text)
             return "\n".join(parts) if parts else None
     except Exception as e:
-        logger.exception("Failed to extract text from %s: %s", filepath, e)
+        err_msg = str(e).lower()
+        logger.warning("Failed to extract text from %s: %s", filepath.name, e)
+        if "password" in err_msg or "encrypted" in err_msg or "decrypt" in err_msg:
+            logger.warning(
+                "The PDF may be password-protected. Try: python main.py --input ... --password YOUR_PASSWORD"
+            )
         return None

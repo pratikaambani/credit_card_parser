@@ -16,6 +16,7 @@ from pathlib import Path
 
 # Register bank parsers so registry can resolve them
 from parser.hdfc_parser import HDFCParser  # noqa: F401
+from parser.axis_parser import AxisParser  # noqa: F401
 from parser.base_parser import ParsedTransaction
 from parser.bank_registry import get_parser_for_text
 from utils.pdf_reader import extract_text_from_pdf
